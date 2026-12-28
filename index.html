@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Countdown to 2027</title>
+<meta name="description" content="A New Year 2027 countdown with animated fireworks, a midnight chime, flowers, and hearts.">
+<style>
+  body { margin:0; min-height:100vh; display:grid; place-items:center; background:#14124a; color:#fff6e0; font-family:Georgia,serif; text-align:center; overflow:hidden; }
+  canvas { position:fixed; inset:0; }
+  main { position:relative; padding:16px; }
+  h1 { font-size:clamp(2rem,8vw,5rem); margin:0 0 .5em; }
+  #time { font-size:clamp(1.4rem,6vw,3rem); color:#ffd166; font-variant-numeric:tabular-nums; }
+  button { margin-top:24px; padding:12px 20px; font:inherit; border:0; border-radius:24px; background:#ff6f91; color:#14124a; cursor:pointer; }
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<main>
+  <h1 id="title">Countdown to 2027</h1>
+  <div id="time"></div>
+  <button id="notify">Turn on the midnight chime</button>
+  <p id="note" role="status"></p>
+</main>
+<script>
+const target = new Date(2027, 0, 1).getTime();
+const canvas = document.getElementById('sky');
+const ctx = canvas.getContext('2d');
+let sparks = [];
+let done = false, timer;
+const button = document.getElementById('notify');
+const note = document.getElementById('note');
+
+let audio;
+function chime() {
+  if (!audio) return;
+  [523, 659, 784, 1047, 784, 1047].forEach((f, i) => {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.3;
+    o.frequency.value = f;
+    g.gain.setValueAtTime(0.3, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+    o.connect(g).connect(audio.destination);
+    o.start(t); o.stop(t + 0.6);
+  });
+}
+button.onclick = () => {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume();
+    chime();
+    note.textContent = 'Chime is on. Keep this page open and the screen awake.';
+  } catch (e) {
+    note.textContent = 'Sound is not available on this device.';
+  }
+};
+
+function celebrate() {
+  done = true;
+  clearInterval(timer);
+  button.hidden = true;
+  note.textContent = 'The countdown is done!';
+  chime();
+  if (navigator.vibrate) navigator.vibrate([300, 100, 300]);
+  for (let i = 0; i < 6; i++) setTimeout(bigShow, i * 400);
+  setInterval(bigShow, 1200);
+}
+
+function bigShow() {
+  const x = Math.random() * canvas.width, y = Math.random() * canvas.height * 0.7;
+  firework(x, y, 140, 2);
+  const icons = ['🌸', '🌺', '🌷', '💖', '❤️'];
+  for (let i = 0; i < 14; i++) {
+    sparks.push({ x, y, vx: Math.random() * 6 - 3, vy: Math.random() * 6 - 4, life: 140,
+      icon: icons[Math.floor(Math.random() * icons.length)] });
+  }
+}
+
+function resize() { canvas.width = innerWidth; canvas.height = innerHeight; }
+addEventListener('resize', resize);
+resize();
+
+function tick() {
+  const left = target - Date.now();
+  if (left <= 0) {
+    document.getElementById('title').textContent = 'Happy New Year 2027, Lauren!';
+    document.getElementById('time').textContent = 'Manigong Bagong Taon!';
+    if (!done) celebrate();
+    return;
+  }
+  const s = Math.floor(left / 1000);
+  document.getElementById('time').textContent =
+    `${Math.floor(s / 86400)}d ${Math.floor(s / 3600) % 24}h ${Math.floor(s / 60) % 60}m ${s % 60}s`;
+}
+
+function firework(x, y, count = 60, power = 1) {
+  const hue = Math.random() * 360;
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2, v = (Math.random() * 4 + 1) * power;
+    sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 80, hue });
+  }
+}
+setInterval(() => firework(Math.random() * canvas.width, Math.random() * canvas.height * 0.6), 900);
+addEventListener('click', e => firework(e.clientX, e.clientY));
+
+function draw() {
+  ctx.fillStyle = 'rgba(20,18,74,0.25)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  for (const p of sparks) {
+    p.x += p.vx; p.y += p.vy; p.vy += 0.04; p.life--;
+    if (p.icon) {
+      ctx.font = '28px serif';
+      ctx.fillStyle = '#fff';
+      ctx.fillText(p.icon, p.x, p.y);
+    } else {
+      ctx.fillStyle = `hsla(${p.hue},100%,65%,${p.life / 80})`;
+      ctx.fillRect(p.x, p.y, 3, 3);
+    }
+  }
+  sparks = sparks.filter(p => p.life > 0);
+  requestAnimationFrame(draw);
+}
+draw();
+timer = setInterval(tick, 1000);
+tick();
+</script>
+</body>
+</html>
